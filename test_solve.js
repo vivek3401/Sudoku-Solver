@@ -1,0 +1,12 @@
+const { spawn } = require('child_process');
+const path = require('path');
+const solverPath = path.resolve(__dirname, 'sudoku_solver.exe');
+const solverProcess = spawn(solverPath, []);
+const payload = '0 0 7 1 0 0 0 6 0\n1 0 5 2 0 8 0 0 0\n6 0 0 0 0 7 1 2 0\n3 1 2 4 0 5 0 0 8\n0 0 6 0 9 0 2 0 0\n0 0 0 0 0 3 0 0 1\n0 0 1 0 0 4 9 8 6\n8 0 3 9 0 6 0 0 0\n0 6 0 0 8 2 7 0 3';
+console.log('payload:', JSON.stringify(payload));
+solverProcess.stdin.write(payload);
+solverProcess.stdin.end();
+let output = '';
+solverProcess.stdout.on('data', data => output += data.toString());
+solverProcess.stderr.on('data', data => console.error('ERR', data.toString()));
+solverProcess.on('close', code => { console.log('code', code); console.log('out:\n' + output); });

@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sudoku Solver</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #14264f;
+      --surface: #1d2d5f;
+      --surface-strong: #223461;
+      --text: #e2e8f0;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.18);
+      --danger: #fb7185;
+      --success: #34d399;
+      --border: rgba(226, 232, 240, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: radial-gradient(circle at top, #1e3a8a 0%, #0f172a 46%, #020617 100%);
+      color: var(--text);
+      font-family: Inter, Arial, sans-serif;
+    }
+
+    main {
+      width: min(100%, 940px);
+      padding: 28px;
+    }
+
+    .hero {
+      display: grid;
+      gap: 24px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0));
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 28px;
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.28);
+      padding: 28px;
+      backdrop-filter: blur(16px);
+    }
+
+    .hero-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 3vw, 2.75rem);
+      letter-spacing: -0.04em;
+    }
+
+    p.subtitle {
+      margin: 8px 0 0;
+      max-width: 640px;
+      line-height: 1.75;
+      color: #cbd5e1;
+    }
+
+    .layout {
+      display: grid;
+      gap: 24px;
+    }
+
+    .board-card,
+    .control-card {
+      background: var(--surface);
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      padding: 22px;
+    }
+
+    .board-card {
+      display: grid;
+      gap: 20px;
+    }
+
+    .board-grid {
+      width: 100%;
+      max-width: 560px;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 2px;
+      margin: 0 auto;
+      border-radius: 18px;
+      padding: 8px;
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.2), rgba(56, 189, 248, 0.05));
+    }
+
+    .cell {
+      position: relative;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .cell input {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      outline: none;
+      background: transparent;
+      text-align: center;
+      color: var(--text);
+      font-size: 1.35rem;
+      font-weight: 700;
+      caret-color: var(--accent);
+      letter-spacing: 0.12em;
+    }
+
+    .cell input::placeholder {
+      color: rgba(226, 232, 240, 0.4);
+    }
+
+    .cell input:focus {
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .cell.original {
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .cell.error {
+      border-color: var(--danger);
+      box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.4);
+    }
+
+    .row-divider:nth-child(3),
+    .row-divider:nth-child(6) {
+      border-bottom: 2px solid rgba(148, 163, 184, 0.35);
+    }
+
+    .col-divider:nth-child(3),
+    .col-divider:nth-child(6) {
+      border-right: 2px solid rgba(148, 163, 184, 0.35);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 14px 22px;
+      min-width: 130px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      color: #ffffff;
+      box-shadow: 0 18px 32px rgba(56, 189, 248, 0.18);
+    }
+
+    button.secondary {
+      background: rgba(148, 163, 184, 0.12);
+      color: #e2e8f0;
+    }
+
+    button.important {
+      background: #fb7185;
+      color: #ffffff;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .info {
+      display: grid;
+      gap: 10px;
+      color: #cbd5e1;
+    }
+
+    .message {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(15, 23, 42, 0.92);
+      font-size: 0.95rem;
+    }
+
+    .message.success {
+      border-color: rgba(52, 211, 153, 0.25);
+      background: rgba(52, 211, 153, 0.12);
+      color: #bef264;
+    }
+
+    .message.error {
+      border-color: rgba(251, 113, 133, 0.25);
+      background: rgba(251, 113, 133, 0.12);
+      color: #fecaca;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      color: #94a3b8;
+      font-size: 0.9rem;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .board-grid {
+        max-width: 100%;
+      }
+
+      .actions {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div id="root"></div>
+  </main>
+
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script crossorigin src="https://unpkg.com/babel-standalone@6.26.0/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const puzzles = [
+      [
+        [0, 0, 7, 1, 0, 0, 0, 6, 0],
+        [1, 0, 5, 2, 0, 8, 0, 0, 0],
+        [6, 0, 0, 0, 0, 7, 1, 2, 0],
+        [3, 1, 2, 4, 0, 5, 0, 0, 8],
+        [0, 0, 6, 0, 9, 0, 2, 0, 0],
+        [0, 0, 0, 0, 0, 3, 0, 0, 1],
+        [0, 0, 1, 0, 0, 4, 9, 8, 6],
+        [8, 0, 3, 9, 0, 6, 0, 0, 0],
+        [0, 6, 0, 0, 8, 2, 7, 0, 3],
+      ],
+      [
+        [0, 0, 0, 2, 6, 0, 7, 0, 1],
+        [6, 8, 0, 0, 7, 0, 0, 9, 0],
+        [1, 9, 0, 0, 0, 4, 5, 0, 0],
+        [8, 2, 0, 1, 0, 0, 0, 4, 0],
+        [0, 0, 4, 6, 0, 2, 9, 0, 0],
+        [0, 5, 0, 0, 0, 3, 0, 2, 8],
+        [0, 0, 9, 3, 0, 0, 0, 7, 4],
+        [0, 4, 0, 0, 5, 0, 0, 3, 6],
+        [7, 0, 3, 0, 1, 8, 0, 0, 0],
+      ],
+      [
+        [0, 9, 0, 2, 0, 0, 0, 0, 0],
+        [0, 0, 6, 4, 9, 0, 0, 0, 7],
+        [1, 0, 4, 0, 0, 5, 0, 0, 0],
+        [0, 5, 0, 0, 8, 0, 0, 3, 0],
+        [7, 0, 0, 0, 4, 0, 0, 0, 9],
+        [0, 8, 0, 0, 1, 0, 0, 7, 0],
+        [0, 0, 0, 7, 0, 0, 9, 0, 4],
+        [6, 0, 0, 0, 5, 8, 1, 0, 0],
+        [0, 0, 0, 0, 0, 2, 0, 5, 0],
+      ],
+    ];
+
+    const emptyGrid = () => Array.from({ length: 9 }, () => Array(9).fill(''));
+
+    const buildPuzzleState = (puzzle) => {
+      const values = puzzle.map(row => row.map(num => (num === 0 ? '' : String(num))));
+      const original = puzzle.map(row => row.map(num => num !== 0));
+      return { values, original };
+    };
+
+    const getDuplicateCoordinates = (board) => {
+      const duplicates = new Set();
+
+      const mark = (r, c) => duplicates.add(`${r},${c}`);
+      const rows = Array.from({ length: 9 }, () => new Map());
+      const cols = Array.from({ length: 9 }, () => new Map());
+      const boxes = Array.from({ length: 9 }, () => new Map());
+
+      board.forEach((row, r) => row.forEach((value, c) => {
+        if (!value || value < '1' || value > '9') return;
+        const boxIndex = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+        const addDuplicate = (map, key) => {
+          if (map.has(key)) {
+            mark(r, c);
+            map.get(key).forEach(([rr, cc]) => mark(rr, cc));
+            map.get(key).push([r, c]);
+          } else {
+            map.set(key, [[r, c]]);
+          }
+        };
+        addDuplicate(rows[r], value);
+        addDuplicate(cols[c], value);
+        addDuplicate(boxes[boxIndex], value);
+      }));
+
+      return duplicates;
+    };
+
+    function SudokuApp() {
+      const [grid, setGrid] = useState(emptyGrid());
+      const [original, setOriginal] = useState(Array.from({ length: 9 }, () => Array(9).fill(false)));
+      const [status, setStatus] = useState({ text: '', type: 'info' });
+      const [loading, setLoading] = useState(false);
+      const [duplicates, setDuplicates] = useState(new Set());
+
+      const filledCount = useMemo(() => grid.flat().filter(Boolean).length, [grid]);
+
+      useEffect(() => {
+        loadRandomPuzzle();
+      }, []);
+
+      const updateCell = (row, col, value) => {
+        if (value.length > 1) value = value.slice(0, 1);
+        if (value && !/^[1-9]$/.test(value)) return;
+
+        setGrid((prev) => {
+          const next = prev.map((rowValues) => rowValues.slice());
+          next[row][col] = value;
+          return next;
+        });
+        setStatus({ text: '', type: 'info' });
+      };
+
+      const loadRandomPuzzle = () => {
+        const puzzle = puzzles[Math.floor(Math.random() * puzzles.length)];
+        const { values, original: originalState } = buildPuzzleState(puzzle);
+        setGrid(values);
+        setOriginal(originalState);
+        setStatus({ text: 'Loaded a random puzzle.', type: 'success' });
+        setDuplicates(new Set());
+      };
+
+      const clearBoard = () => {
+        setGrid(emptyGrid());
+        setOriginal(Array.from({ length: 9 }, () => Array(9).fill(false)));
+        setStatus({ text: 'Board cleared. Enter a new puzzle or load a sample.', type: 'info' });
+        setDuplicates(new Set());
+      };
+
+      const validateBoard = () => {
+        const newDuplicates = getDuplicateCoordinates(grid);
+        setDuplicates(newDuplicates);
+
+        if (newDuplicates.size > 0) {
+          setStatus({ text: 'Duplicate values found in the grid. Fix them before solving.', type: 'error' });
+          return false;
+        }
+
+        setStatus({ text: 'Puzzle looks valid. Ready to solve!', type: 'success' });
+        return true;
+      };
+
+      const solvePuzzle = async () => {
+        if (loading) return;
+
+        const isValid = validateBoard();
+        if (!isValid) return;
+
+        setLoading(true);
+        setStatus({ text: 'Solving puzzle …', type: 'info' });
+
+        const payload = grid.map((row) => row.map((value) => (value || '0')).join(' ')).join('\n');
+
+        try {
+          const response = await fetch('/solve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: `${payload}\n`,
+          });
+
+          const text = await response.text();
+          const values = text.trim().split(/\s+/).filter(Boolean);
+
+          if (!response.ok || values.length !== 81) {
+            throw new Error(text || 'Unexpected solver response.');
+          }
+
+          const solvedGrid = Array.from({ length: 9 }, (_, r) =>
+            Array.from({ length: 9 }, (_, c) => values[r * 9 + c] || '')
+          );
+
+          setGrid(solvedGrid);
+          setStatus({ text: 'Solved! Review the completed grid.', type: 'success' });
+          setDuplicates(new Set());
+        } catch (error) {
+          setStatus({ text: `Solver error: ${error.message}`, type: 'error' });
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      const statusClass = status.type === 'error' ? 'error' : status.type === 'success' ? 'success' : '';
+
+      return (
+        <div>
+          <div className="board-grid" role="table" aria-label="Sudoku board">
+            {grid.map((row, rowIndex) =>
+              row.map((cellValue, colIndex) => {
+                const isOriginal = original[rowIndex][colIndex];
+                const hasError = duplicates.has(`${rowIndex},${colIndex}`);
+                const classes = ['cell'];
+                if (isOriginal) classes.push('original');
+                if (hasError) classes.push('error');
+                if (colIndex === 2 || colIndex === 5) classes.push('col-divider');
+                if (rowIndex === 2 || rowIndex === 5) classes.push('row-divider');
+
+                return (
+                  <label key={`${rowIndex}-${colIndex}`} className={classes.join(' ')}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[1-9]"
+                      value={cellValue}
+                      placeholder=""
+                      onChange={(event) => updateCell(rowIndex, colIndex, event.target.value.trim())}
+                      aria-label={`Row ${rowIndex + 1} column ${colIndex + 1}`}
+                      readOnly={isOriginal}
+                    />
+                  </label>
+                );
+              })
+            )}
+          </div>
+
+          <div className="actions">
+            <button className="primary" onClick={solvePuzzle} disabled={loading}>
+              {loading ? 'Solving…' : 'Solve puzzle'}
+            </button>
+            <button className="secondary" onClick={loadRandomPuzzle} disabled={loading}>
+              Load random puzzle
+            </button>
+            <button className="secondary" onClick={validateBoard} disabled={loading}>
+              Validate input
+            </button>
+            <button className="important" onClick={clearBoard} disabled={loading}>
+              Clear board
+            </button>
+          </div>
+
+          <div className={`message ${statusClass}`} style={{ display: status.text ? 'flex' : 'none' }}>
+            {status.text}
+          </div>
+
+          <div className="footer">
+            <span>Filled cells: {filledCount} / 81</span>
+            <span>{original.flat().filter(Boolean).length} original cell(s)</span>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<SudokuApp />);
+  </script>
+</body>
+</html>
